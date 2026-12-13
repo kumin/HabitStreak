@@ -1,8 +1,10 @@
 package com.example.habitstreak.streak;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -38,6 +40,23 @@ public final class StreakCalculator {
 			previous = day;
 		}
 		return best;
+	}
+
+	/** The 7 days ending today, oldest first, each marked done or not. */
+	public List<DayStatus> lastSevenDays(Collection<LocalDate> days, LocalDate today) {
+		Set<LocalDate> done = upTo(days, today);
+		List<DayStatus> week = new ArrayList<>(7);
+		for (int ago = 6; ago >= 0; ago--) {
+			LocalDate day = today.minusDays(ago);
+			week.add(new DayStatus(day, done.contains(day)));
+		}
+		return week;
+	}
+
+	/** All the numbers the API reports for a habit, as of {@code today}. */
+	public HabitStats stats(Collection<LocalDate> days, LocalDate today) {
+		return new HabitStats(days.contains(today), currentStreak(days, today), bestStreak(days, today),
+				lastSevenDays(days, today));
 	}
 
 	private static Set<LocalDate> upTo(Collection<LocalDate> days, LocalDate today) {

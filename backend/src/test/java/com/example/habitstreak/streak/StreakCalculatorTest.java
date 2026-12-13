@@ -79,4 +79,42 @@ class StreakCalculatorTest {
 		assertThat(calculator.bestStreak(List.of(daysAgo(1), daysAgo(1), TODAY), TODAY)).isEqualTo(2);
 	}
 
+	// --- last seven days and stats ---
+
+	@Test
+	void lastSevenDaysOldestFirstEndingToday() {
+		List<DayStatus> week = calculator.lastSevenDays(Set.of(TODAY, daysAgo(3)), TODAY);
+
+		assertThat(week).hasSize(7);
+		assertThat(week.get(0).date()).isEqualTo(daysAgo(6));
+		assertThat(week.get(6).date()).isEqualTo(TODAY);
+		assertThat(week).filteredOn(DayStatus::done).extracting(DayStatus::date)
+			.containsExactly(daysAgo(3), TODAY);
+	}
+
+	@Test
+	void lastSevenDaysIgnoresFuture() {
+		List<DayStatus> week = calculator.lastSevenDays(Set.of(TODAY.plusDays(1)), TODAY);
+
+		assertThat(week).extracting(DayStatus::date).doesNotContain(TODAY.plusDays(1));
+		assertThat(week).noneMatch(DayStatus::done);
+	}
+
+	@Test
+	void statsBundlesEverything() {
+		Set<LocalDate> days = Set.of(daysAgo(10), daysAgo(9), daysAgo(8), daysAgo(1), TODAY);
+
+		HabitStats stats = calculator.stats(days, TODAY);
+
+		assertThat(stats.doneToday()).isTrue();
+		assertThat(stats.currentStreak()).isEqualTo(calculator.currentStreak(days, TODAY)).isEqualTo(2);
+		assertThat(stats.bestStreak()).isEqualTo(calculator.bestStreak(days, TODAY)).isEqualTo(3);
+		assertThat(stats.lastSevenDays()).isEqualTo(calculator.lastSevenDays(days, TODAY));
+	}
+
+	@Test
+	void statsNotDoneToday() {
+		assertThat(calculator.stats(Set.of(daysAgo(1)), TODAY).doneToday()).isFalse();
+	}
+
 }
