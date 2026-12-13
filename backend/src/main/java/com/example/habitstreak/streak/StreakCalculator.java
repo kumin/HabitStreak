@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Streak maths over the days a habit was done. Pure logic: no Spring, no database.
@@ -24,6 +25,19 @@ public final class StreakCalculator {
 			day = day.minusDays(1);
 		}
 		return count;
+	}
+
+	/** Longest run of consecutive days ever done (up to today). */
+	public int bestStreak(Collection<LocalDate> days, LocalDate today) {
+		int best = 0;
+		int run = 0;
+		LocalDate previous = null;
+		for (LocalDate day : new TreeSet<>(upTo(days, today))) {
+			run = (previous != null && previous.plusDays(1).equals(day)) ? run + 1 : 1;
+			best = Math.max(best, run);
+			previous = day;
+		}
+		return best;
 	}
 
 	private static Set<LocalDate> upTo(Collection<LocalDate> days, LocalDate today) {

@@ -3,6 +3,7 @@ package com.example.habitstreak.streak;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,31 @@ class StreakCalculatorTest {
 	void futureDaysAreIgnored() {
 		Set<LocalDate> days = Set.of(TODAY, TODAY.plusDays(1), TODAY.plusDays(2));
 		assertThat(calculator.currentStreak(days, TODAY)).isEqualTo(1);
+	}
+
+	// --- best streak ---
+
+	@Test
+	void bestOfNothingIsZero() {
+		assertThat(calculator.bestStreak(Set.of(), TODAY)).isZero();
+	}
+
+	@Test
+	void gapResetsTheRun() {
+		Set<LocalDate> days = Set.of(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 3),
+				LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 6));
+		assertThat(calculator.bestStreak(days, TODAY)).isEqualTo(3);
+	}
+
+	@Test
+	void bestIgnoresFutureDays() {
+		Set<LocalDate> days = Set.of(daysAgo(1), TODAY, TODAY.plusDays(1), TODAY.plusDays(2));
+		assertThat(calculator.bestStreak(days, TODAY)).isEqualTo(2);
+	}
+
+	@Test
+	void duplicateDaysCountOnce() {
+		assertThat(calculator.bestStreak(List.of(daysAgo(1), daysAgo(1), TODAY), TODAY)).isEqualTo(2);
 	}
 
 }
