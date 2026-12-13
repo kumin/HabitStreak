@@ -201,4 +201,27 @@ class HabitApiTest {
 			.andExpect(status().isBadRequest());
 	}
 
+	// --- DELETE /api/habits/{id} ---
+
+	@Test
+	void deleteRemovesHabitAndCompletions() throws Exception {
+		long id = newHabit();
+		mvc.perform(put("/api/habits/{id}/completions/{date}", id, TODAY).param("today", TODAY))
+			.andExpect(status().isOk());
+
+		mvc.perform(delete("/api/habits/{id}", id)).andExpect(status().isNoContent());
+
+		mvc.perform(get("/api/habits").param("today", TODAY))
+			.andExpect(status().isOk())
+			.andExpect(content().json("[]"));
+		assertThat(completionRows()).isZero();
+	}
+
+	@Test
+	void deleteUnknownIs404() throws Exception {
+		mvc.perform(delete("/api/habits/9999"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.detail").value("No habit with id 9999"));
+	}
+
 }

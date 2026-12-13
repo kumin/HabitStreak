@@ -47,6 +47,12 @@ public class HabitService {
 		return toResponse(habit, today);
 	}
 
+	/** Deletes the habit; its completions go with it (database cascade). */
+	@Transactional
+	public void delete(long id) {
+		habits.delete(find(id));
+	}
+
 	private Habit find(long id) {
 		return habits.findById(id).orElseThrow(() -> new HabitNotFoundException(id));
 	}
