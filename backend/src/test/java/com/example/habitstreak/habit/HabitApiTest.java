@@ -1,7 +1,10 @@
 package com.example.habitstreak.habit;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -86,6 +89,55 @@ class HabitApiTest {
 		mvc.perform(get("/api/habits").param("today", "2026-13-40"))
 			.andExpect(status().isBadRequest())
 			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+	}
+
+	// --- POST /api/habits ---
+
+	private org.springframework.test.web.servlet.ResultActions create(String json) throws Exception {
+		return mvc.perform(post("/api/habits").param("today", TODAY)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(json));
+	}
+
+	@Test
+	void createTrimsNameAndReturns201() throws Exception {
+		create("""
+				{"name":"  Read  ","emoji":"📚"}""")
+			.andExpect(status().isCreated())
+			.andExpect(header().string("Location", "http://localhost/api/habits/1"))
+			.andExpect(jsonPath("$.id").value(1))
+			.andExpect(jsonPath("$.name").value("Read"))
+			.andExpect(jsonPath("$.emoji").value("📚"))
+			.andExpect(jsonPath("$.currentStreak").value(0))
+			.andExpect(jsonPath("$.doneToday").value(false))
+			.andExpect(jsonPath("$.lastSevenDays.length()").value(7));
+	}
+
+	@Test
+	void blankNameIs400NamingField() throws Exception {
+		create("""
+				{"name":"   ","emoji":"📚"}""")
+			.andExpect(status().isBadRequest())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+			.andExpect(jsonPath("$.errors.name").isString())
+			.andExpect(jsonPath("$.detail").value(containsString("name")));
+	}
+
+	@Test
+	void nameOver40Is400AndExactly40Is201() throws Exception {
+		create("{\"name\":\"" + "a".repeat(41) + "\",\"emoji\":\"📚\"}")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.name").isString());
+		create("{\"name\":\"" + "a".repeat(40) + "\",\"emoji\":\"📚\"}")
+			.andExpect(status().isCreated());
+	}
+
+	@Test
+	void missingEmojiIs400() throws Exception {
+		create("""
+				{"name":"Read"}""")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.emoji").isString());
 	}
 
 }

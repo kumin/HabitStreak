@@ -25,6 +25,12 @@ public class HabitService {
 		return habits.findAllByOrderByCreatedAtAscIdAsc().stream().map(habit -> toResponse(habit, today)).toList();
 	}
 
+	@Transactional
+	public HabitResponse create(CreateHabitRequest request, LocalDate today) {
+		Habit habit = habits.save(new Habit(request.name(), request.emoji()));
+		return toResponse(habit, today);
+	}
+
 	private HabitResponse toResponse(Habit habit, LocalDate today) {
 		return HabitResponse.of(habit, calculator.stats(habit.getCompletions(), today));
 	}

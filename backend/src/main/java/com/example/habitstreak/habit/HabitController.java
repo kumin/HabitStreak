@@ -1,14 +1,21 @@
 package com.example.habitstreak.habit;
 
+import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import jakarta.validation.Valid;
 
 /**
  * Habits API. The client says what "today" is ({@code ?today=yyyy-MM-dd}) so streaks
@@ -27,6 +34,18 @@ public class HabitController {
 	@GetMapping
 	public List<HabitResponse> list(@RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate today) {
 		return service.list(today);
+	}
+
+	@PostMapping
+	public ResponseEntity<HabitResponse> create(@Valid @RequestBody CreateHabitRequest request,
+			@RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate today) {
+		HabitResponse created = service.create(request, today);
+		URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
+			.replaceQuery(null)
+			.path("/{id}")
+			.buildAndExpand(created.id())
+			.toUri();
+		return ResponseEntity.created(location).body(created);
 	}
 
 }
