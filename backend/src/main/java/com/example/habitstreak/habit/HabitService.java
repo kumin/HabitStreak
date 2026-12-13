@@ -31,6 +31,26 @@ public class HabitService {
 		return toResponse(habit, today);
 	}
 
+	/** Marks {@code day} done. Doing it twice changes nothing. */
+	@Transactional
+	public HabitResponse markDone(long id, LocalDate day, LocalDate today) {
+		Habit habit = find(id);
+		habit.markDone(day);
+		return toResponse(habit, today);
+	}
+
+	/** Undoes {@code day}. Undoing a day that isn't done changes nothing. */
+	@Transactional
+	public HabitResponse unmark(long id, LocalDate day, LocalDate today) {
+		Habit habit = find(id);
+		habit.unmark(day);
+		return toResponse(habit, today);
+	}
+
+	private Habit find(long id) {
+		return habits.findById(id).orElseThrow(() -> new HabitNotFoundException(id));
+	}
+
 	private HabitResponse toResponse(Habit habit, LocalDate today) {
 		return HabitResponse.of(habit, calculator.stats(habit.getCompletions(), today));
 	}

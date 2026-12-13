@@ -2,11 +2,15 @@ package com.example.habitstreak.habit;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
 
@@ -138,6 +142,63 @@ class HabitApiTest {
 				{"name":"Read"}""")
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.errors.emoji").isString());
+	}
+
+	// --- PUT / DELETE /api/habits/{id}/completions/{date} ---
+
+	private long newHabit() {
+		return habits.save(new Habit("Read", "📚")).getId();
+	}
+
+	private int completionRows() {
+		return jdbc.queryForObject("select count(*) from habit_completion", Integer.class);
+	}
+
+	@Test
+	void markDoneIsIdempotent() throws Exception {
+		long id = newHabit();
+		for (int i = 0; i < 2; i++) {
+			mvc.perform(put("/api/habits/{id}/completions/{date}", id, TODAY).param("today", TODAY))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(id))
+				.andExpect(jsonPath("$.doneToday").value(true))
+				.andExpect(jsonPath("$.currentStreak").value(1))
+				.andExpect(jsonPath("$.lastSevenDays[6].done").value(true));
+		}
+		assertThat(completionRows()).isEqualTo(1);
+	}
+
+	@Test
+	void undoIsIdempotent() throws Exception {
+		long id = newHabit();
+		mvc.perform(put("/api/habits/{id}/completions/{date}", id, TODAY).param("today", TODAY))
+			.andExpect(status().isOk());
+		for (int i = 0; i < 2; i++) {
+			mvc.perform(delete("/api/habits/{id}/completions/{date}", id, TODAY).param("today", TODAY))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.doneToday").value(false))
+				.andExpect(jsonPath("$.currentStreak").value(0));
+		}
+		assertThat(completionRows()).isZero();
+	}
+
+	@Test
+	void completionOnUnknownHabitIs404() throws Exception {
+		mvc.perform(put("/api/habits/9999/completions/{date}", TODAY).param("today", TODAY))
+			.andExpect(status().isNotFound())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+			.andExpect(jsonPath("$.detail").value("No habit with id 9999"));
+		mvc.perform(delete("/api/habits/9999/completions/{date}", TODAY).param("today", TODAY))
+			.andExpect(status().isNotFound())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+			.andExpect(jsonPath("$.detail").value("No habit with id 9999"));
+	}
+
+	@Test
+	void badCompletionDateIs400() throws Exception {
+		long id = newHabit();
+		mvc.perform(put("/api/habits/{id}/completions/not-a-date", id).param("today", TODAY))
+			.andExpect(status().isBadRequest());
 	}
 
 }
