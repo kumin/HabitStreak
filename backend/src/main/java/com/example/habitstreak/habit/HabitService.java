@@ -34,23 +34,29 @@ public class HabitService {
 	/** Marks {@code day} done. Doing it twice changes nothing. */
 	@Transactional
 	public HabitResponse markDone(long id, LocalDate day, LocalDate today) {
-		Habit habit = find(id);
-		habit.markDone(day);
-		return toResponse(habit, today);
+		requireExists(id);
+		habits.insertCompletion(id, day);
+		return toResponse(find(id), today);
 	}
 
 	/** Undoes {@code day}. Undoing a day that isn't done changes nothing. */
 	@Transactional
 	public HabitResponse unmark(long id, LocalDate day, LocalDate today) {
-		Habit habit = find(id);
-		habit.unmark(day);
-		return toResponse(habit, today);
+		requireExists(id);
+		habits.deleteCompletion(id, day);
+		return toResponse(find(id), today);
 	}
 
 	/** Deletes the habit; its completions go with it (database cascade). */
 	@Transactional
 	public void delete(long id) {
 		habits.delete(find(id));
+	}
+
+	private void requireExists(long id) {
+		if (!habits.existsById(id)) {
+			throw new HabitNotFoundException(id);
+		}
 	}
 
 	private Habit find(long id) {

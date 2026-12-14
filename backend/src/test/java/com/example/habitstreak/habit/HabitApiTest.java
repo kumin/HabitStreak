@@ -13,6 +13,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -222,6 +228,43 @@ class HabitApiTest {
 		mvc.perform(delete("/api/habits/9999"))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.detail").value("No habit with id 9999"));
+	}
+
+	// --- verification fixes (JIJI-4136) ---
+
+	@Test
+	void emojiOver16Is400() throws Exception {
+		create("{\"name\":\"Read\",\"emoji\":\"" + "a".repeat(17) + "\"}")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.emoji").isString());
+	}
+
+	@Test
+	void simultaneousMarkDoneAllSucceedWithOneRow() throws Exception {
+		long id = newHabit();
+		int requests = 10;
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService pool = Executors.newFixedThreadPool(requests);
+		try {
+			List<Future<Integer>> statuses = new ArrayList<>();
+			for (int i = 0; i < requests; i++) {
+				statuses.add(pool.submit(() -> {
+					start.await();
+					return mvc.perform(put("/api/habits/{id}/completions/{date}", id, TODAY).param("today", TODAY))
+						.andReturn()
+						.getResponse()
+						.getStatus();
+				}));
+			}
+			start.countDown();
+			for (Future<Integer> status : statuses) {
+				assertThat(status.get()).isEqualTo(200);
+			}
+		}
+		finally {
+			pool.shutdownNow();
+		}
+		assertThat(completionRows()).isEqualTo(1);
 	}
 
 }

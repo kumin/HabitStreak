@@ -76,4 +76,12 @@ class HabitRepositoryTest {
 		assertThat(jdbc.queryForObject("select count(*) from habit_completion", Integer.class)).isZero();
 	}
 
+	@Test
+	void habitIdIsAnIdentityColumn() {
+		String identity = jdbc.queryForObject(
+				"select is_identity from information_schema.columns where table_name = 'habit' and column_name = 'id'",
+				String.class);
+		assertThat(identity).isEqualTo("YES");
+	}
+
 }
