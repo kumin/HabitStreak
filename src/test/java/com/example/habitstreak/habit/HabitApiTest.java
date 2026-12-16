@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,10 +14,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+
+import com.jayway.jsonpath.JsonPath;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -40,6 +43,9 @@ class HabitApiTest {
 
 	private static final String TODAY = "2026-12-11";
 
+	/** Well-formed, but no habit has it. */
+	private static final UUID UNKNOWN = UUID.fromString("00000000-0000-7000-8000-000000000000");
+
 	@Autowired
 	private MockMvc mvc;
 
@@ -51,7 +57,7 @@ class HabitApiTest {
 
 	@BeforeEach
 	void emptyDatabase() {
-		jdbc.execute("truncate habit restart identity cascade");
+		jdbc.execute("truncate habit cascade");
 	}
 
 	// --- GET /api/habits ---
@@ -111,16 +117,20 @@ class HabitApiTest {
 
 	@Test
 	void createTrimsNameAndReturns201() throws Exception {
-		create("""
+		MockHttpServletResponse response = create("""
 				{"name":"  Read  ","emoji":"📚"}""")
 			.andExpect(status().isCreated())
-			.andExpect(header().string("Location", "http://localhost/api/habits/1"))
-			.andExpect(jsonPath("$.id").value(1))
 			.andExpect(jsonPath("$.name").value("Read"))
 			.andExpect(jsonPath("$.emoji").value("📚"))
 			.andExpect(jsonPath("$.currentStreak").value(0))
 			.andExpect(jsonPath("$.doneToday").value(false))
-			.andExpect(jsonPath("$.lastSevenDays.length()").value(7));
+			.andExpect(jsonPath("$.lastSevenDays.length()").value(7))
+			.andReturn()
+			.getResponse();
+
+		String id = JsonPath.read(response.getContentAsString(), "$.id");
+		assertThat(UUID.fromString(id).version()).isEqualTo(7);
+		assertThat(response.getHeader("Location")).isEqualTo("http://localhost/api/habits/" + id);
 	}
 
 	@Test
@@ -152,7 +162,7 @@ class HabitApiTest {
 
 	// --- PUT / DELETE /api/habits/{id}/completions/{date} ---
 
-	private long newHabit() {
+	private UUID newHabit() {
 		return habits.save(new Habit("Read", "📚")).getId();
 	}
 
@@ -162,11 +172,11 @@ class HabitApiTest {
 
 	@Test
 	void markDoneIsIdempotent() throws Exception {
-		long id = newHabit();
+		UUID id = newHabit();
 		for (int i = 0; i < 2; i++) {
 			mvc.perform(put("/api/habits/{id}/completions/{date}", id, TODAY).param("today", TODAY))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.id").value(id))
+				.andExpect(jsonPath("$.id").value(id.toString()))
 				.andExpect(jsonPath("$.doneToday").value(true))
 				.andExpect(jsonPath("$.currentStreak").value(1))
 				.andExpect(jsonPath("$.lastSevenDays[6].done").value(true));
@@ -176,7 +186,7 @@ class HabitApiTest {
 
 	@Test
 	void undoIsIdempotent() throws Exception {
-		long id = newHabit();
+		UUID id = newHabit();
 		mvc.perform(put("/api/habits/{id}/completions/{date}", id, TODAY).param("today", TODAY))
 			.andExpect(status().isOk());
 		for (int i = 0; i < 2; i++) {
@@ -190,19 +200,19 @@ class HabitApiTest {
 
 	@Test
 	void completionOnUnknownHabitIs404() throws Exception {
-		mvc.perform(put("/api/habits/9999/completions/{date}", TODAY).param("today", TODAY))
+		mvc.perform(put("/api/habits/{id}/completions/{date}", UNKNOWN, TODAY).param("today", TODAY))
 			.andExpect(status().isNotFound())
 			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-			.andExpect(jsonPath("$.detail").value("No habit with id 9999"));
-		mvc.perform(delete("/api/habits/9999/completions/{date}", TODAY).param("today", TODAY))
+			.andExpect(jsonPath("$.detail").value("No habit with id " + UNKNOWN));
+		mvc.perform(delete("/api/habits/{id}/completions/{date}", UNKNOWN, TODAY).param("today", TODAY))
 			.andExpect(status().isNotFound())
 			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-			.andExpect(jsonPath("$.detail").value("No habit with id 9999"));
+			.andExpect(jsonPath("$.detail").value("No habit with id " + UNKNOWN));
 	}
 
 	@Test
 	void badCompletionDateIs400() throws Exception {
-		long id = newHabit();
+		UUID id = newHabit();
 		mvc.perform(put("/api/habits/{id}/completions/not-a-date", id).param("today", TODAY))
 			.andExpect(status().isBadRequest());
 	}
@@ -211,7 +221,7 @@ class HabitApiTest {
 
 	@Test
 	void deleteRemovesHabitAndCompletions() throws Exception {
-		long id = newHabit();
+		UUID id = newHabit();
 		mvc.perform(put("/api/habits/{id}/completions/{date}", id, TODAY).param("today", TODAY))
 			.andExpect(status().isOk());
 
@@ -225,9 +235,25 @@ class HabitApiTest {
 
 	@Test
 	void deleteUnknownIs404() throws Exception {
-		mvc.perform(delete("/api/habits/9999"))
+		mvc.perform(delete("/api/habits/{id}", UNKNOWN))
 			.andExpect(status().isNotFound())
-			.andExpect(jsonPath("$.detail").value("No habit with id 9999"));
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+			.andExpect(jsonPath("$.detail").value("No habit with id " + UNKNOWN));
+	}
+
+	@Test
+	void malformedIdIs400() throws Exception {
+		for (String bad : List.of("abc", "9999")) {
+			mvc.perform(put("/api/habits/{id}/completions/{date}", bad, TODAY).param("today", TODAY))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+			mvc.perform(delete("/api/habits/{id}/completions/{date}", bad, TODAY).param("today", TODAY))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+			mvc.perform(delete("/api/habits/{id}", bad))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+		}
 	}
 
 	// --- verification fixes (JIJI-4136) ---
@@ -241,7 +267,7 @@ class HabitApiTest {
 
 	@Test
 	void simultaneousMarkDoneAllSucceedWithOneRow() throws Exception {
-		long id = newHabit();
+		UUID id = newHabit();
 		int requests = 10;
 		CountDownLatch start = new CountDownLatch(1);
 		ExecutorService pool = Executors.newFixedThreadPool(requests);
