@@ -13,4 +13,4 @@ set -a
 . "$ROOT/.env"
 set +a
 
-exec mvn -B -f "$ROOT/backend/pom.xml" spring-boot:run "$@"
+exec mvn -B -f "$ROOT/pom.xml" spring-boot:run "$@"

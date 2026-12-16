@@ -10,7 +10,7 @@ The iOS app lives in [kumin/HabitStreak-ios](https://github.com/kumin/HabitStrea
 
 | Folder | What |
 |---|---|
-| `backend/` | Spring Boot 4.2 API, Java 25, Maven, Flyway migrations |
+| `src/`, `pom.xml` | Spring Boot 4.2 API, Java 25, Maven, Flyway migrations (`src/main/resources/db/migration`) |
 | `scripts/` | `db.sh` (dev database), `backend.sh` (run the API), `test.sh` (tests) |
 
 ## Requirements

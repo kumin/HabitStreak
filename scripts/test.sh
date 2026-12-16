@@ -12,4 +12,4 @@ if command -v podman >/dev/null 2>&1 && [ -z "${DOCKER_HOST:-}" ]; then
   export TESTCONTAINERS_RYUK_DISABLED=true
 fi
 
-exec mvn -B -f "$ROOT/backend/pom.xml" verify "$@"
+exec mvn -B -f "$ROOT/pom.xml" verify "$@"
