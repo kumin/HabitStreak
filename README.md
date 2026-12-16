@@ -1,7 +1,8 @@
 # HabitStreak
 
-A small iPhone app for daily habits: tick a habit off each day and watch the streak grow.
-It's a learning project, with a SwiftUI app talking to a Java (Spring Boot) REST API backed by PostgreSQL. It runs on one Mac for a single user, with no accounts.
+The backend for HabitStreak, an iPhone app for daily habits: tick a habit off each day and watch the streak grow.
+A Java (Spring Boot) REST API backed by PostgreSQL. It runs on one Mac for a single user, with no accounts.
+The iOS app lives in [kumin/HabitStreak-ios](https://github.com/kumin/HabitStreak-ios).
 
 - Tickets: JIJI-4121 (parent) to JIJI-4135, on the HabitStreak dashboard in Jiji
 
@@ -10,14 +11,12 @@ It's a learning project, with a SwiftUI app talking to a Java (Spring Boot) REST
 | Folder | What |
 |---|---|
 | `backend/` | Spring Boot 4.2 API, Java 25, Maven, Flyway migrations |
-| `ios/` | The iOS app and its `HabitKit` Swift package |
-| `scripts/` | `db.sh` (dev database), `backend.sh` (run the API), `test.sh` (backend tests), `test-ios.sh` (iOS logic tests) |
+| `scripts/` | `db.sh` (dev database), `backend.sh` (run the API), `test.sh` (tests) |
 
 ## Requirements
 
 - Java 25+ and Maven
 - Docker or Podman (on this Mac `docker` is Podman). It's needed for the dev database and the backend tests.
-- iOS app: full Xcode (iOS 17 SDK). The `HabitKit` tests also run with only the Command Line Tools.
 
 ## Run the backend
 
@@ -55,19 +54,7 @@ Errors are problem JSON (`application/problem+json`), for example `{"status":400
 ## Tests
 
 ```bash
-scripts/test.sh        # backend: unit tests + API tests against Postgres in Testcontainers
-scripts/test-ios.sh    # iOS logic (HabitKit), no Xcode needed
+scripts/test.sh        # unit tests + API tests against Postgres in Testcontainers
 ```
 
 `scripts/test.sh` points Testcontainers at the Podman socket and disables Ryuk, which needs a socket mount that rootless Podman doesn't allow.
-
-## Run the iOS app
-
-Needs full Xcode. Start the backend first, then:
-
-```bash
-xcodebuild -project ios/HabitStreak.xcodeproj -scheme HabitStreak \
-  -destination 'platform=iOS Simulator,name=iPhone 17' build
-```
-
-Or open `ios/HabitStreak.xcodeproj` in Xcode and press Run. The Simulator reaches the backend at `http://localhost:8080`.

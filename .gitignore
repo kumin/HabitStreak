@@ -1,15 +1,6 @@
 # macOS
 .DS_Store
 
-# Xcode
-xcuserdata/
-DerivedData/
-*.xcuserstate
-
-# Swift Package Manager
-.build/
-.swiftpm/
-
 # Maven
 backend/target/
 
