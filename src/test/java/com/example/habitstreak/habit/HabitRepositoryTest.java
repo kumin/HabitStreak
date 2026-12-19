@@ -1,9 +1,11 @@
 package com.example.habitstreak.habit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +41,7 @@ class HabitRepositoryTest {
 		Habit habit = new Habit("Read", "📚");
 		habit.markDone(DEC_10);
 		habit.markDone(DEC_11);
-		Long id = habits.save(habit).getId();
+		UUID id = habits.save(habit).getId();
 		entityManager.flush();
 		entityManager.clear();
 
@@ -63,12 +65,14 @@ class HabitRepositoryTest {
 		List<Habit> all = habits.findAllByOrderByCreatedAtAscIdAsc();
 
 		assertThat(all).extracting(Habit::getName).containsExactly("Read", "Run", "Water");
+		assertThat(all).extracting(Habit::getId).doesNotHaveDuplicates();
 		assertThat(all.get(0).getCompletions()).containsExactly(DEC_11);
 	}
 
 	@Test
 	void deletingHabitCascadesInDatabase() {
-		Long id = jdbc.queryForObject("insert into habit (name, emoji) values ('Read', '📚') returning id", Long.class);
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into habit (id, name, emoji) values (?, 'Read', '📚')", id);
 		jdbc.update("insert into habit_completion (habit_id, day) values (?, ?), (?, ?)", id, DEC_10, id, DEC_11);
 
 		jdbc.update("delete from habit where id = ?", id);
@@ -77,11 +81,20 @@ class HabitRepositoryTest {
 	}
 
 	@Test
-	void habitIdIsAnIdentityColumn() {
-		String identity = jdbc.queryForObject(
-				"select is_identity from information_schema.columns where table_name = 'habit' and column_name = 'id'",
-				String.class);
-		assertThat(identity).isEqualTo("YES");
+	void idColumnsAreUuid() {
+		String sql = "select data_type || ' ' || is_identity from information_schema.columns"
+				+ " where table_name = ? and column_name = ?";
+		assertThat(jdbc.queryForObject(sql, String.class, "habit", "id")).isEqualTo("uuid NO");
+		assertThat(jdbc.queryForObject(sql, String.class, "habit_completion", "habit_id")).isEqualTo("uuid NO");
+	}
+
+	@Test
+	void savedIdIsUuidV7WithCurrentTimestamp() {
+		UUID id = habits.saveAndFlush(new Habit("Read", "📚")).getId();
+
+		assertThat(id.version()).isEqualTo(7);
+		long idMillis = id.getMostSignificantBits() >>> 16;
+		assertThat(idMillis).isCloseTo(System.currentTimeMillis(), within(5000L));
 	}
 
 }

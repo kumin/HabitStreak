@@ -6,13 +6,15 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
+
+import org.hibernate.annotations.UuidGenerator;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
@@ -21,9 +23,11 @@ import jakarta.persistence.Table;
 @Table(name = "habit")
 public class Habit {
 
+	/** UUIDv7, made by Hibernate before the INSERT: hard to guess, and ordered by creation time. */
 	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
+	@GeneratedValue
+	@UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+	private UUID id;
 
 	@Column(nullable = false, length = 40)
 	private String name;
@@ -51,7 +55,7 @@ public class Habit {
 		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
-	public Long getId() {
+	public UUID getId() {
 		return id;
 	}
 

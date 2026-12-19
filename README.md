@@ -31,7 +31,8 @@ Try it:
 curl -s 'localhost:8080/api/habits?today=2026-12-11'
 curl -s -X POST 'localhost:8080/api/habits?today=2026-12-11' \
   -H 'Content-Type: application/json' -d '{"name":"Read","emoji":"📚"}'
-curl -s -X PUT 'localhost:8080/api/habits/1/completions/2026-12-11?today=2026-12-11'
+# use the "id" from the POST response
+curl -s -X PUT 'localhost:8080/api/habits/<id>/completions/2026-12-11?today=2026-12-11'
 ```
 
 The server listens on 127.0.0.1 only, because the API has no authentication.
@@ -47,7 +48,9 @@ Base URL `http://localhost:8080/api`. Dates are `yyyy-MM-dd`, and the client sen
 | `POST /habits?today=…` with `{"name","emoji"}` | 201 + `Location` | 400 naming the field (name blank or over 40 chars, emoji missing or over 16) |
 | `PUT /habits/{id}/completions/{date}?today=…` | 200, habit (safe to repeat) | 404, 400 |
 | `DELETE /habits/{id}/completions/{date}?today=…` | 200, habit (safe to repeat) | 404, 400 |
-| `DELETE /habits/{id}` | 204 | 404 |
+| `DELETE /habits/{id}` | 204 | 404, 400 |
+
+Habit ids are UUIDv7 strings, for example `019b2a7e-5c1d-7a3e-9f10-3b6c2d8e4a11`. A malformed id returns 400.
 
 Errors are problem JSON (`application/problem+json`), for example `{"status":400,"detail":"name: must not be blank","errors":{"name":"must not be blank"}}`.
 

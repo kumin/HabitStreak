@@ -3,6 +3,7 @@ package com.example.habitstreak.habit;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
@@ -52,19 +53,19 @@ public class HabitController {
 	}
 
 	@PutMapping("/{id}/completions/{date}")
-	public HabitResponse markDone(@PathVariable long id, @PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate date,
+	public HabitResponse markDone(@PathVariable UUID id, @PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate date,
 			@RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate today) {
 		return service.markDone(id, date, today);
 	}
 
 	@DeleteMapping("/{id}/completions/{date}")
-	public HabitResponse unmark(@PathVariable long id, @PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate date,
+	public HabitResponse unmark(@PathVariable UUID id, @PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate date,
 			@RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate today) {
 		return service.unmark(id, date, today);
 	}
 
 	@DeleteMapping("/{id}")
-	public ResponseEntity<Void> delete(@PathVariable long id) {
+	public ResponseEntity<Void> delete(@PathVariable UUID id) {
 		service.delete(id);
 		return ResponseEntity.noContent().build();
 	}
